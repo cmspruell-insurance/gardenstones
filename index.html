@@ -4162,5 +4162,122 @@ if (gateEl) new MutationObserver(function(){ if (!gateEl.hidden) paintProgress()
 })();
 </script>
 
+<style id="lap-style">
+/* Morning Lap (Idea 2 + I5) — a gentle 3-stop loop under the garden strip.
+   Spacing on the 4/8/12/16/24/32 scale; display + own state only. */
+#gsLap{display:flex;gap:12px;align-items:center;max-width:500px;margin:8px auto;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10)}
+#gsLap .lap-ring{flex:none}
+#gsLap .lap-stops{display:flex;flex-direction:column;gap:4px;font-size:13.5px;text-align:left}
+#gsLap .lap-stop{opacity:.62}
+#gsLap .lap-stop.done{opacity:1;font-weight:700}
+#gsLap .lap-cap{font-size:12.5px;color:var(--muted,#9aa);margin-top:4px}
+#gsLap .lap-dot{fill:rgba(255,255,255,.14);stroke:rgba(255,255,255,.35);stroke-width:1.5}
+#gsLap .lap-dot.done{fill:#ffd166;stroke:#ffd166}
+@media (prefers-reduced-motion:reduce){#gsLap *{transition:none !important}}
+</style>
+<script id="lap-script">
+/* Morning Lap — replaces the single daily goal with a 3-stop lap:
+   tend one plant, clear one stone, spot the visitor. Shown as a small
+   circular path that fills as each stop is done. NO-FAIL COZY CONTRACT:
+   an unfinished lap is just unfinished — no penalty, no broken streak,
+   nothing is ever taken away. Stops are wired to REAL game actions:
+   - tend:  the garden actually grows (plantFlowers via a match, the Seed
+            Tray's Plant button, or planting in the Garden Border) —
+            detected from the game's own save / border state changing.
+   - clear: a board stone is actually matched — detected from the board's
+            own 'matched' cell class the cascade uses before clearing.
+   - visitor: the game's timed butterfly visit actually appears in the
+            garden strip — detected from that element being added.
+   Own state only: gardenstones.lap.v1. No level targets, scoring,
+   economy or existing saves are touched. */
+(function(){ try{
+  var KEY = 'gardenstones.lap.v1';
+  var SAVE_KEY = 'gardenstones-save-v1', BORDER_KEY = 'gardenstones.border.v1';
+  function dayKey(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var today = dayKey();
+  function load(){ var s = null; try{ s = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){}
+    if (!s || s.day !== today || typeof s !== 'object') s = { day: today, tend: false, clear: false, visitor: false, done: false };
+    return s; }
+  var st = load();
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+  var strip = document.getElementById('gardenStrip');
+  if (!strip || !strip.parentNode) return;
+  var CIRC = 2 * Math.PI * 26;
+  var wrap = document.createElement('div');
+  wrap.id = 'gsLap';
+  wrap.setAttribute('aria-label', 'Morning Lap — today\u2019s gentle garden loop');
+  wrap.innerHTML =
+    '<svg class="lap-ring" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">' +
+      '<circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="5"/>' +
+      '<circle id="lapArc" cx="32" cy="32" r="26" fill="none" stroke="#ffd166" stroke-width="5" stroke-linecap="round" ' +
+        'stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + CIRC.toFixed(1) + '" transform="rotate(-90 32 32)" style="transition:stroke-dashoffset .6s ease"/>' +
+      '<circle class="lap-dot" data-stop="tend" cx="32" cy="6" r="5"/>' +
+      '<circle class="lap-dot" data-stop="clear" cx="54.5" cy="45" r="5"/>' +
+      '<circle class="lap-dot" data-stop="visitor" cx="9.5" cy="45" r="5"/>' +
+      '<text x="32" y="37" text-anchor="middle" font-size="13" fill="#ffd166" id="lapCount">0/3</text>' +
+    '</svg>' +
+    '<div class="lap-stops">' +
+      '<div style="font-weight:800">\u2600\uFE0F Morning Lap</div>' +
+      '<div class="lap-stop" data-stop="tend">\uD83C\uDF31 Tend one plant</div>' +
+      '<div class="lap-stop" data-stop="clear">\uD83E\uDEA8 Clear one stone</div>' +
+      '<div class="lap-stop" data-stop="visitor">\uD83E\uDD8B Spot the visitor</div>' +
+      '<div class="lap-cap" id="lapCap">A gentle loop around your garden. An unfinished lap is just unfinished \u2014 no rush, no penalty, ever.</div>' +
+    '</div>';
+  strip.parentNode.insertBefore(wrap, strip.nextSibling);
+  function render(){
+    var n = (st.tend ? 1 : 0) + (st.clear ? 1 : 0) + (st.visitor ? 1 : 0);
+    var arc = document.getElementById('lapArc');
+    if (arc) arc.style.strokeDashoffset = (CIRC * (1 - n / 3)).toFixed(1);
+    var cnt = document.getElementById('lapCount'); if (cnt) cnt.textContent = n + '/3';
+    wrap.querySelectorAll('.lap-dot').forEach(function(d){ d.classList.toggle('done', !!st[d.getAttribute('data-stop')]); });
+    wrap.querySelectorAll('.lap-stop').forEach(function(el){
+      var k = el.getAttribute('data-stop'), done = !!st[k];
+      el.classList.toggle('done', done);
+      if (done && el.textContent.indexOf('\u2713') < 0) el.textContent = '\u2713 ' + el.textContent;
+    });
+    var cap = document.getElementById('lapCap');
+    if (cap && n === 3) cap.textContent = '\u2600\uFE0F Morning Lap complete \u2014 your garden thanks you. Another gentle lap tomorrow.';
+  }
+  function mark(k){
+    if (st[k]) return;
+    st[k] = true;
+    if (st.tend && st.clear && st.visitor) st.done = true;
+    save(); render();
+  }
+  /* ---- real-action detection ---- */
+  function gardenFlowers(){
+    try{ var s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (s && Array.isArray(s.garden)) return s.garden.length; }catch(e){}
+    var m = /(\d+)\s+flowers?/.exec((document.getElementById('gardenMeta') || {}).textContent || '');
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  function borderTendedToday(){
+    try{ var b = JSON.parse(localStorage.getItem(BORDER_KEY) || 'null');
+      return !!(b && Array.isArray(b.tendedDays) && b.tendedDays.indexOf(today) >= 0); }catch(e){ return false; }
+  }
+  var baseFlowers = gardenFlowers();
+  var baseBorderTended = borderTendedToday();
+  var board = document.getElementById('board');
+  if (board && typeof MutationObserver !== 'undefined'){
+    new MutationObserver(function(muts){
+      for (var i = 0; i < muts.length; i++){
+        var t = muts[i].target;
+        if (t && t.classList && t.classList.contains('matched')){ mark('clear'); return; }
+      }
+    }).observe(board, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+  if (typeof MutationObserver !== 'undefined'){
+    new MutationObserver(function(){
+      if (strip.querySelector('.butterfly')) mark('visitor');
+    }).observe(strip, { childList: true, subtree: true });
+  }
+  setInterval(function(){
+    if (!st.tend && (gardenFlowers() > baseFlowers || (borderTendedToday() && !baseBorderTended))) mark('tend');
+    if (!st.visitor && strip.querySelector('.butterfly')) mark('visitor');
+  }, 800);
+  render();
+  window.__gsLap = { key: KEY, state: function(){ return st; }, mark: mark };
+}catch(e){} })();
+</script>
 </body>
 </html>
