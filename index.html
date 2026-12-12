@@ -4684,5 +4684,98 @@ try{
 })();
 </script>
 
+<!-- DEC12 gardenstones: Heal-the-Bed Bloom Finish (additive, presentation only; COZY CONTRACT ABSOLUTE — no fail, no streak loss, no punishment language, no economy or score change. "Finishing today's bed" = the game's own Daily completion: recordDaily() writing save.daily.results[<today>] in gardenstones-save-v1. The bed is #gardenFlowers — in the SG tree the dec11 Reshape-a-Bed shape (gardenstones.bedshape.v1) is read so the bloom names the chosen shape's bed; where no shape module exists the plain bed blooms. The game grows no weed entities of its own, so this module renders its own presentational weed tufts beside the bed; when today's Daily is finished they animate into blooms — nothing destroyed, everything mended.) -->
+<style id="dec12gs-style">
+#dec12HealBed{max-width:500px;width:100%;margin:6px auto 2px;text-align:center}
+#dec12HealBed .hb-bed{display:flex;justify-content:center;gap:10px;padding:8px 6px 2px}
+#dec12HealBed .hb-spot{display:inline-block;font-size:26px;line-height:1;transition:transform .8s ease,opacity .8s ease}
+#dec12HealBed .hb-spot.hb-blooming{animation:dec12BloomGrow 1s ease-out both}
+@keyframes dec12BloomGrow{0%{transform:scale(.4) rotate(-14deg);opacity:.4}60%{transform:scale(1.25) rotate(6deg);opacity:1}100%{transform:scale(1) rotate(0deg);opacity:1}}
+#dec12HealBed .hb-line{font-size:.88rem;font-weight:600;margin:4px 0 0;min-height:1.2em;line-height:1.4}
+@media(prefers-reduced-motion:reduce){#dec12HealBed .hb-spot.hb-blooming{animation:none}}
+</style>
+<div id="dec12HealBed" data-dec12="gardenstones-heal-the-bed-bloom" hidden>
+  <div class="hb-bed" aria-hidden="true"></div>
+  <p class="hb-line" role="status"></p>
+</div>
+<script id="dec12gs-script">
+(function(){
+  "use strict";
+  try{
+    var KEY="gardenstones.dec12.healbed.v1";
+    var SAVE_KEY="gardenstones-save-v1";
+    var SHAPE_KEY="gardenstones.bedshape.v1";
+    var MARKER="gardenstones-heal-the-bed-bloom";
+    var box=document.getElementById("dec12HealBed");
+    var strip=document.getElementById("gardenStrip");
+    var flowers=document.getElementById("gardenFlowers");
+    if(!box||!strip||!flowers) return;
+    if(flowers.parentNode===strip) strip.insertBefore(box, flowers.nextSibling);
+    else strip.appendChild(box);
+    var BLOOMS=["🌸","🌼","🌷","🌻","🌺","💐"];
+    var SPOTS=6;
+    var bedEl=box.querySelector(".hb-bed"), lineEl=box.querySelector(".hb-line");
+    var spotEls=[];
+    for(var i=0;i<SPOTS;i++){
+      var s=document.createElement("span"); s.className="hb-spot"; s.textContent="🌿";
+      s.style.transitionDelay=(i*90)+"ms";
+      bedEl.appendChild(s); spotEls.push(s);
+    }
+    function dayKey(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+    function loadStore(){
+      try{var d=JSON.parse(localStorage.getItem(KEY)||"null"); if(d&&d.day===dayKey()) return d;}catch(e){}
+      return {day:dayKey(),bloomed:false};
+    }
+    var store=loadStore();
+    function saveStore(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){} }
+    function bedName(){
+      try{
+        if(window.__gsBedShape&&__gsBedShape.state){ var sh=__gsBedShape.state(); if(sh&&sh.shape){ var n={round:"round",crescent:"crescent",zigzag:"zig-zag",custom:"hand-dug"}[sh.shape]; if(n) return "your "+n+" bed"; } }
+        var d=JSON.parse(localStorage.getItem(SHAPE_KEY)||"null");
+        if(d&&d.day===dayKey()&&d.shape){ var n2={round:"round",crescent:"crescent",zigzag:"zig-zag",custom:"hand-dug"}[d.shape]; if(n2) return "your "+n2+" bed"; }
+      }catch(e){}
+      return "today's bed";
+    }
+    function finishedToday(){
+      try{
+        var sv=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
+        if(sv&&sv.daily){
+          if(sv.daily.results&&sv.daily.results[dayKey()]) return true;
+          if(sv.daily.lastKey===dayKey()) return true;
+        }
+      }catch(e){}
+      return false;
+    }
+    var shownBloomed=false, celebrated=false;
+    function paintBlooms(animate){
+      spotEls.forEach(function(s,i){
+        s.textContent=BLOOMS[i%BLOOMS.length];
+        if(animate) s.classList.add("hb-blooming");
+      });
+      shownBloomed=true;
+    }
+    function check(){
+      var fin=finishedToday();
+      box.hidden=false;
+      if(fin&&!store.bloomed){
+        store.bloomed=true; saveStore();
+        celebrated=true;
+        paintBlooms(true);
+        lineEl.textContent="🌸 You finished "+bedName()+" — where the weeds stood, blooms now grow. Everything here is mended, and every flower you planted is still right here.";
+      }else if(fin){
+        if(!shownBloomed) paintBlooms(false);
+        if(!celebrated) lineEl.textContent="🌸 "+bedName().charAt(0).toUpperCase()+bedName().slice(1)+" is finished for today — blooms grow where the weeds stood, and everything is mended.";
+      }else{
+        lineEl.textContent="🌿 "+bedName().charAt(0).toUpperCase()+bedName().slice(1)+" is resting, weeds and all. When you finish today's Daily board, the weeds will bloom — everything mended, in its own time.";
+      }
+    }
+    check();
+    setInterval(check,1500);
+    window.__dec12HealBed={marker:MARKER,state:function(){return store;},finishedToday:finishedToday,bedName:bedName,check:check};
+  }catch(e){ /* additive module: never break the game */ }
+})();
+</script>
+<!-- /DEC12 gardenstones -->
+
 </body>
 </html>
